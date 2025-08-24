@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Commandes Pro — MVP</title>
+  <meta name="theme-color" content="#111827" />
+  <link rel="manifest" href="data:application/manifest+json,{\n  \"name\": \"Commandes Pro\",\n  \"short_name\": \"Cmd Pro\",\n  \"start_url\": \".\",\n  \"display\": \"standalone\",\n  \"background_color\": \"#111827\",\n  \"theme_color\": \"#111827\"\n}">
+  <style>
+    :root { --bg:#0b1220; --card:#111827; --muted:#94a3b8; --text:#e5e7eb; --accent:#10b981; --danger:#ef4444; --warn:#f59e0b; --ring:#2563eb }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Inter,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0b1220,#0b1220 60%,#0e1530);color:var(--text)}
+    header{position:sticky;top:0;background:rgba(11,18,32,.85);backdrop-filter:blur(8px);border-bottom:1px solid #1f2937;z-index:10}
+    .wrap{max-width:1100px;margin:0 auto;padding:16px}
+    h1{font-size:clamp(20px,4vw,28px);margin:0 0 8px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{padding:10px 14px;border:1px solid #1f2937;border-radius:999px;background:#0f172a;color:#cbd5e1;cursor:pointer}
+    .tab.active{background:#111827;color:#fff;border-color:#374151}
+    .card{background:var(--card);border:1px solid #1f2937;border-radius:18px;padding:16px;margin:16px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    label{font-size:12px;color:var(--muted)}
+    input,select,button,textarea{font:inherit;border-radius:12px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;padding:10px}
+    input:focus,select:focus,textarea:focus{outline:2px solid var(--ring);outline-offset:2px}
+    button{cursor:pointer}
+    .btn{padding:10px 14px;border:1px solid #2a2f3e;background:#0b1220}
+    .btn.primary{background:linear-gradient(180deg,#16a34a,#10b981);border:0;color:#051b10}
+    .btn.warn{background:#0b1220;border-color:#f59e0b;color:#f59e0b}
+    .btn.danger{background:#0b1220;border-color:#ef4444;color:#ef4444}
+    .grid{display:grid;gap:12px}
+    .grid.cols-2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #1f2937;text-align:left}
+    th{font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}
+    .right{text-align:right}
+    .muted{color:var(--muted)}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #243046;background:#0b1220;color:#cbd5e1;font-size:12px}
+    .hidden{display:none}
+    .spacer{height:8px}
+    .notice{font-size:14px;color:#d1fae5}
+    .small{font-size:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>📦 Commandes Pro — MVP</h1>
+      <div class="tabs">
+        <button class="tab active" data-tab="client">Espace Client</button>
+        <button class="tab" data-tab="admin">Admin</button>
+        <button class="tab" data-tab="reglage">Réglages</button>
+        <span class="pill" id="lockInfo">⏰ Prise de commande ouverte</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- CLIENT VIEW -->
+    <section id="client" class="card">
+      <div class="grid cols-2">
+        <div>
+          <label>Client</label>
+          <div class="row">
+            <select id="clientSelect"></select>
+            <input type="password" id="clientPin" placeholder="PIN" style="max-width:160px" />
+            <button class="btn" id="btnClientLogin">Se connecter</button>
+          </div>
+          <div class="spacer"></div>
+          <div id="clientInfo" class="muted small"></div>
+        </div>
+        <div>
+          <label>Commande du jour</label>
+          <div class="row">
+            <input type="date" id="orderDate" />
+            <button class="btn warn" id="btnReset">Réinitialiser</button>
+          </div>
+          <div class="small muted">Limite de commande : 22:00 (Europe/Paris)</div>
+        </div>
+      </div>
+
+      <div class="card" style="background:#0b1220;border-color:#243046">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <strong>Produits</strong>
+          <span class="muted small" id="catalogInfo"></span>
+        </div>
+        <table id="productTable">
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Unité</th>
+              <th class="right">Prix HT</th>
+              <th class="right">Quantité</th>
+              <th class="right">Total HT</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <th colspan="4" class="right">Total HT</th>
+              <th class="right" id="sumHT">0.00 €</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div class="muted small">Après validation, la commande est enregistrée.</div>
+        <button class="btn primary" id="btnSubmit">Valider la commande</button>
+      </div>
+    </section>
+
+    <!-- ADMIN VIEW -->
+    <section id="admin" class="card hidden">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div class="row">
+          <input type="password" id="adminPin" placeholder="PIN admin" />
+          <button class="btn" id="btnAdminLogin">Connexion</button>
+        </div>
+        <div class="row">
+          <input type="date" id="adminDate" />
+          <button class="btn" id="btnRefresh">Charger les commandes</button>
+        </div>
+      </div>
+
+      <div id="adminPanels" class="hidden">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <strong>Récapitulatif du jour</strong>
+            <div class="row">
+              <button class="btn" id="btnExportSheet">Feuille récap (PDF)</button>
+              <button class="btn" id="btnExportBLAll">BL (tous les clients)</button>
+            </div>
+          </div>
+          <table id="summaryTable">
+            <thead>
+              <tr>
+                <th>Produit</th>
+                <th class="right">Qté totale</th>
+                <th class="right">Total HT</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <strong>Commandes par client</strong>
+          <div id="ordersByClient"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <strong>Facturation mensuelle</strong>
+            <div class="row">
+              <input type="month" id="invoiceMonth" />
+              <button class="btn" id="btnGenInvoices">Générer factures (PDF)</button>
+            </div>
+          </div>
+          <div id="invoiceStatus" class="small muted"></div>
+        </div>
+
+        <div class="card">
+          <strong>Données</strong>
+          <div class="row">
+            <button class="btn" id="btnSeed">Insérer exemples (clients/produits)</button>
+            <button class="btn danger" id="btnWipe">Vider toutes les commandes</button>
+          </div>
+          <div class="small muted">⚠️ Utilise Supabase (gratuit) — configure ci-dessous.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section id="reglage" class="card hidden">
+      <strong>Réglages & Connexion Supabase (gratuit)</strong>
+      <p class="small">1) Crée un projet sur supabase.com → copie l'URL du projet et la clé <em>anon</em>. 2) Colle-les ici, puis sauvegarde. 3) Clique sur « Insérer exemples » dans Admin pour pré-remplir.</p>
+      <div class="grid cols-2">
+        <div>
+          <label>Supabase URL</label>
+          <input id="sbUrl" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div>
+          <label>Supabase anon key</label>
+          <input id="sbKey" placeholder="eyJhbGciOi..." />
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnSaveCfg">Sauvegarder</button>
+        <button class="btn" id="btnTestCfg">Tester connexion</button>
+      </div>
+
+      <div class="card" style="background:#0b1220;border-color:#243046">
+        <details>
+          <summary>📄 Schéma SQL (à exécuter dans Supabase)</summary>
+          <pre id="schemaSql" style="white-space:pre-wrap"></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- Libs -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    // ====================== CONFIG & INIT ======================
+    const TZ = 'Europe/Paris';
+    const ORDER_CUTOFF = { hour: 22, minute: 0 };
+
+    const cfg = {
+      url: localStorage.getItem('sbUrl') || '',
+      key: localStorage.getItem('sbKey') || ''
+    };
+
+    let supabase = null;
+
+    function initSupabase() {
+      if (!cfg.url || !cfg.key) { supabase = null; return; }
+      supabase = window.supabase.createClient(cfg.url, cfg.key);
+    }
+    initSupabase();
+
+    // SQL schema string shown in Settings
+    const schemaSQL = `-- Tables de base
+create table if not exists clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  address text,
+  email text,
+  pin text not null,
+  payment_terms text default 'Fin de mois',
+  created_at timestamp with time zone default now()
+);
+
+create table if not exists products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  unit text default 'pièce',
+  price_ht numeric not null,
+  vat_rate numeric default 0.055, -- 5,5% par défaut (boulangerie)
+  active boolean default true,
+  created_at timestamp with time zone default now()
+);
+
+create table if not exists orders (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid references clients(id) on delete cascade,
+  order_date date not null,
+  status text default 'confirmed',
+  created_at timestamp with time zone default now()
+);
+
+create table if not exists order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references orders(id) on delete cascade,
+  product_id uuid references products(id),
+  qty numeric not null,
+  unit_price_ht numeric not null
+);
+
+-- Index utiles
+create index if not exists idx_orders_client_date on orders(client_id, order_date);
+create index if not exists idx_items_order on order_items(order_id);
+`;
+
+    // Fill schema block
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('schemaSql').textContent = schemaSQL;
+    });
+
+    // ====================== UI HELPERS ======================
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    function euro(v){ return (Number(v)||0).toFixed(2).replace('.', ',') + ' €'; }
+
+    $$('.tab').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        $$('.tab').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        ['client','admin','reglage'].forEach(id=>{
+          document.getElementById(id).classList.toggle('hidden', id!==btn.dataset.tab);
+        })
+      })
+    })
+
+    // ====================== TIME LOCK ======================
+    const { DateTime } = luxon;
+    function isLocked(now=DateTime.now().setZone(TZ)){
+      const cutoff = now.set({ hour: ORDER_CUTOFF.hour, minute: ORDER_CUTOFF.minute, second:0, millisecond:0 });
+      return now > cutoff; // locked after 22:00
+    }
+    function updateLockInfo(){
+      const now = DateTime.now().setZone(TZ);
+      const locked = isLocked(now);
+      const el = document.getElementById('lockInfo');
+      el.textContent = locked ? '🔒 Prise de commande fermée (après 22:00)' : '⏰ Prise de commande ouverte';
+      document.getElementById('btnSubmit').disabled = locked;
+      document.getElementById('btnSubmit').classList.toggle('danger', locked);
+    }
+    setInterval(updateLockInfo, 30000);
+    updateLockInfo();
+
+    // ====================== SETTINGS ======================
+    $('#sbUrl').value = cfg.url; $('#sbKey').value = cfg.key;
+    $('#btnSaveCfg').addEventListener('click',()=>{
+      cfg.url = $('#sbUrl').value.trim();
+      cfg.key = $('#sbKey').value.trim();
+      localStorage.setItem('sbUrl', cfg.url);
+      localStorage.setItem('sbKey', cfg.key);
+      initSupabase();
+      alert('Configuration sauvegardée.');
+    })
+    $('#btnTestCfg').addEventListener('click', async()=>{
+      try{
+        initSupabase();
+        if(!supabase) throw new Error('Config manquante');
+        const { data, error } = await supabase.from('products').select('count').limit(1);
+        if(error) throw error;
+        alert('Connexion OK ✅');
+      }catch(e){ alert('Erreur: '+e.message); }
+    })
+
+    // ====================== DATA LOADERS ======================
+    let products = [];
+    let clients = [];
+    let currentClient = null;
+
+    async function loadClients(){
+      if(!supabase) return [];
+      const { data, error } = await supabase.from('clients').select('*').order('name');
+      if(error) throw error; return data;
+    }
+    async function loadProducts(){
+      if(!supabase) return [];
+      const { data, error } = await supabase.from('products').select('*').eq('active', true).order('name');
+      if(error) throw error; return data;
+    }
+
+    function renderClientSelect(){
+      const sel = $('#clientSelect'); sel.innerHTML = '';
+      clients.forEach(c=>{
+        const opt = document.createElement('option');
+        opt.value = c.id; opt.textContent = c.name; sel.appendChild(opt);
+      })
+    }
+
+    function renderProducts(){
+      const tbody = document.querySelector('#productTable tbody');
+      tbody.innerHTML = '';
+      products.forEach(p=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${p.name}</td>
+          <td>${p.unit||''}</td>
+          <td class="right">${euro(p.price_ht)}</td>
+          <td class="right">
+            <input type="number" min="0" step="0.5" value="0" data-pid="${p.id}" class="qty" style="max-width:100px;text-align:right" />
+          </td>
+          <td class="right" data-total="${p.id}">0,00 €</td>
+        `;
+        tbody.appendChild(tr);
+      })
+      $('#catalogInfo').textContent = products.length + ' produits actifs';
+      $$('.qty').forEach(inp=> inp.addEventListener('input', recalcTotals));
+    }
+
+    function recalcTotals(){
+      let sum = 0;
+      $$('.qty').forEach(inp=>{
+        const pid = inp.dataset.pid;
+        const p = products.find(x=>x.id===pid);
+        const qty = Number(inp.value)||0;
+        const total = qty * (p?.price_ht||0);
+        document.querySelector(`[data-total="${pid}"]`).textContent = euro(total);
+        sum += total;
+      })
+      $('#sumHT').textContent = euro(sum);
+    }
+
+    // ====================== AUTH (simple PIN) ======================
+    $('#btnClientLogin').addEventListener('click', ()=>{
+      const cid = $('#clientSelect').value;
+      const pin = $('#clientPin').value.trim();
+      const c = clients.find(x=>x.id===cid);
+      if(!c){ alert('Sélectionne un client'); return; }
+      if(pin !== (c.pin||'')) { alert('PIN incorrect'); return; }
+      currentClient = c;
+      $('#clientInfo').textContent = `Connecté en tant que ${c.name}`;
+    })
+
+    $('#btnAdminLogin').addEventListener('click', ()=>{
+      const pin = $('#adminPin').value.trim();
+      // Par défaut: PIN admin = 'admin'. Change-le dans la table clients si besoin
+      if(pin !== 'admin'){ alert('PIN admin incorrect'); return; }
+      $('#adminPanels').classList.remove('hidden');
+    })
+
+    // ====================== ORDER SUBMIT ======================
+    $('#orderDate').valueAsDate = new Date();
+    $('#adminDate').valueAsDate = new Date();
+
+    $('#btnReset').addEventListener('click', ()=>{
+      $$('.qty').forEach(inp=> inp.value = 0);
+      recalcTotals();
+    })
+
+    $('#btnSubmit').addEventListener('click', async()=>{
+      if(!currentClient){ alert('Connecte-toi en tant que client.'); return; }
+      if(!supabase){ alert('Configure Supabase dans Réglages.'); return; }
+      if(isLocked()) { alert('Commande fermée après 22:00.'); return; }
+      const date = $('#orderDate').value;
+      const items = [];
+      $$('.qty').forEach(inp=>{
+        const qty = Number(inp.value)||0; if(qty<=0) return;
+        const p = products.find(x=>x.id===inp.dataset.pid);
+        items.push({ product_id:p.id, qty, unit_price_ht:p.price_ht })
+      })
+      if(items.length===0){ alert('Aucun produit sélectionné.'); return; }
+      try{
+        const { data: order, error: e1 } = await supabase.from('orders')
+          .insert({ client_id: currentClient.id, order_date: date })
+          .select().single();
+        if(e1) throw e1;
+        const rows = items.map(it=>({ order_id: order.id, ...it }));
+        const { error: e2 } = await supabase.from('order_items').insert(rows);
+        if(e2) throw e2;
+        alert('Commande enregistrée ✅');
+        $('#btnReset').click();
+      }catch(e){ alert('Erreur: '+e.message); }
+    })
+
+    // ====================== ADMIN: LOAD ORDERS ======================
+    $('#btnRefresh').addEventListener('click', loadAdmin);
+
+    async function loadAdmin(){
+      if(!supabase){ alert('Configure Supabase'); return; }
+      const d = $('#adminDate').value;
+      // fetch orders + items + products + clients
+      const { data: orders, error: eo } = await supabase.from('orders').select('*').eq('order_date', d).order('created_at');
+      if(eo) { alert(eo.message); return; }
+      const orderIds = orders.map(o=>o.id);
+      const { data: items, error: ei } = await supabase.from('order_items').select('*').in('order_id', orderIds);
+      if(ei) { alert(ei.message); return; }
+      const prods = products.reduce((acc,p)=> (acc[p.id]=p, acc), {});
+      const clmap = clients.reduce((acc,c)=> (acc[c.id]=c, acc), {});
+
+      // Summary totals per product
+      const sum = {};
+      items.forEach(it=>{
+        const p = prods[it.product_id]; if(!p) return;
+        if(!sum[p.id]) sum[p.id] = { name:p.name, qty:0, total:0 };
+        sum[p.id].qty += Number(it.qty);
+        sum[p.id].total += Number(it.qty) * Number(it.unit_price_ht);
+      })
+      const tbody = document.querySelector('#summaryTable tbody');
+      tbody.innerHTML='';
+      Object.values(sum).forEach(r=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.name}</td><td class='right'>${r.qty}</td><td class='right'>${euro(r.total)}</td>`;
+        tbody.appendChild(tr);
+      })
+
+      // Orders by client
+      const container = document.getElementById('ordersByClient');
+      container.innerHTML = '';
+      const byClient = {};
+      orders.forEach(o=>{ byClient[o.client_id] = byClient[o.client_id] || []; byClient[o.client_id].push(o); })
+      for(const cid in byClient){
+        const c = clmap[cid] || { name:'(inconnu)'};
+        const els = document.createElement('div');
+        els.className = 'card';
+        els.style.background = '#0b1220';
+        els.style.borderColor = '#243046';
+        const list = items.filter(it=> byClient[cid].some(o=>o.id===it.order_id));
+        const rows = list.map(it=>{
+          const p = prods[it.product_id];
+          return { produit:p?.name||'?', qty:it.qty, unit:euro(it.unit_price_ht), total:euro(it.qty*it.unit_price_ht) }
+        });
+        const totalClient = list.reduce((a,b)=> a + Number(b.qty)*Number(b.unit_price_ht), 0);
+        els.innerHTML = `
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <div>
+              <strong>${c.name}</strong>
+              <div class="small muted">${c.address||''}</div>
+            </div>
+            <div class="row">
+              <button class="btn" data-bl="${cid}">Bon de livraison (PDF)</button>
+              <span class="pill">Total: ${euro(totalClient)}</span>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Produit</th><th class='right'>Qté</th><th class='right'>PU HT</th><th class='right'>Total HT</th></tr></thead>
+            <tbody>${rows.map(r=>`<tr><td>${r.produit}</td><td class='right'>${r.qty}</td><td class='right'>${r.unit}</td><td class='right'>${r.total}</td></tr>`).join('')}</tbody>
+          </table>
+        `;
+        container.appendChild(els);
+      }
+
+      // Bind BL buttons
+      $$('[data-bl]').forEach(btn=> btn.addEventListener('click',()=> exportBL(btn.dataset.bl, d, items, products, clients)));
+    }
+
+    // ====================== PDF EXPORTS ======================
+    function companyHeader(doc){
+      doc.setFontSize(12);
+      doc.text('Boulangerie — Livraison', 14, 14);
+      doc.setFontSize(9);
+      doc.text('Généré par Commandes Pro (MVP)', 14, 20);
+    }
+
+    async function exportSheet(dateStr){
+      const doc = new jspdf.jsPDF();
+      companyHeader(doc);
+      doc.setFontSize(14);
+      doc.text(`Feuille récap — ${dateStr}`, 14, 30);
+      const rows = Array.from(document.querySelectorAll('#summaryTable tbody tr')).map(tr=>{
+        const tds = tr.querySelectorAll('td');
+        return [tds[0].textContent, tds[1].textContent, tds[2].textContent];
+      })
+      doc.autoTable({ startY: 36, head: [['Produit','Qté totale','Total HT']], body: rows });
+      doc.save(`Recap_${dateStr}.pdf`);
+    }
+
+    async function exportBL(clientId, dateStr, itemsAll, productsAll, clientsAll){
+      const doc = new jspdf.jsPDF();
+      const client = clientsAll.find(c=>c.id===clientId);
+      const prods = productsAll.reduce((a,p)=> (a[p.id]=p,a),{});
+      const list = itemsAll.filter(it=> it && it.order_id && it.product_id);
+      // Need orders for this client + date
+      const { data: orders } = await supabase.from('orders').select('id').eq('client_id', clientId).eq('order_date', dateStr);
+      const orderIds = (orders||[]).map(o=>o.id);
+      const items = itemsAll.filter(it=> orderIds.includes(it.order_id));
+
+      companyHeader(doc);
+      doc.setFontSize(14);
+      doc.text(`Bon de livraison — ${client?.name||''}`, 14, 30);
+      doc.setFontSize(10);
+      doc.text(`${client?.address||''}`, 14, 36);
+      doc.text(`Date: ${dateStr}`, 14, 42);
+
+      const rows = items.map(it=>{
+        const p = prods[it.product_id]||{};
+        const total = Number(it.qty)*Number(it.unit_price_ht);
+        return [p.name||'?', String(it.qty), euro(it.unit_price_ht), euro(total)];
+      })
+      doc.autoTable({ startY: 48, head: [['Produit','Qté','PU HT','Total HT']], body: rows });
+      const total = items.reduce((a,b)=> a + Number(b.qty)*Number(b.unit_price_ht), 0);
+      doc.text(`Total HT: ${euro(total)}`, 14, doc.lastAutoTable.finalY + 10);
+      doc.save(`BL_${client?.name||'client'}_${dateStr}.pdf`);
+    }
+
+    async function exportInvoices(monthStr){
+      if(!supabase){ alert('Configure Supabase'); return; }
+      // monthStr format YYYY-MM
+      const [y,m] = monthStr.split('-').map(Number);
+      const start = DateTime.fromObject({year:y,month:m,day:1}).toISODate();
+      const end = DateTime.fromObject({year:y,month:m,day:1}).endOf('month').toISODate();
+      // Fetch orders in range
+      const { data: orders, error: eo } = await supabase.from('orders').select('*').gte('order_date', start).lte('order_date', end);
+      if(eo){ alert(eo.message); return; }
+      const { data: items, error: ei } = await supabase.from('order_items').select('*').in('order_id', orders.map(o=>o.id));
+      if(ei){ alert(ei.message); return; }
+      const prods = products.reduce((a,p)=> (a[p.id]=p,a),{});
+      const byClient = {};
+      orders.forEach(o=>{ byClient[o.client_id] = byClient[o.client_id]||[]; byClient[o.client_id].push(o); });
+
+      for(const cid of Object.keys(byClient)){
+        const client = clients.find(c=>c.id===cid);
+        const orderIds = byClient[cid].map(o=>o.id);
+        const its = items.filter(it=> orderIds.includes(it.order_id));
+        const doc = new jspdf.jsPDF();
+        companyHeader(doc);
+        doc.setFontSize(14);
+        doc.text(`Facture — ${client?.name||''}`, 14, 30);
+        doc.setFontSize(10);
+        doc.text(`${client?.address||''}`, 14, 36);
+        doc.text(`Période: ${monthStr}`, 14, 42);
+
+        const rows = its.map(it=>{
+          const p = prods[it.product_id]||{};
+          const total = Number(it.qty)*Number(it.unit_price_ht);
+          return [p.name||'?', String(it.qty), euro(it.unit_price_ht), euro(total)];
+        })
+        const totalHT = its.reduce((a,b)=> a + Number(b.qty)*Number(b.unit_price_ht), 0);
+        const vatRate = 0.055; // simplification: 5,5%
+        const totalTVA = totalHT * vatRate;
+        const totalTTC = totalHT + totalTVA;
+
+        doc.autoTable({ startY: 48, head: [['Produit','Qté','PU HT','Total HT']], body: rows });
+        let yPos = doc.lastAutoTable.finalY + 8;
+        doc.text(`Total HT: ${euro(totalHT)}`, 14, yPos); yPos+=6;
+        doc.text(`TVA (5,5%): ${euro(totalTVA)}`, 14, yPos); yPos+=6;
+        doc.text(`Total TTC: ${euro(totalTTC)}`, 14, yPos);
+        doc.save(`Facture_${client?.name||'client'}_${monthStr}.pdf`);
+      }
+    }
+
+    // Bind PDF buttons
+    $('#btnExportSheet').addEventListener('click', ()=> exportSheet($('#adminDate').value));
+    $('#btnExportBLAll').addEventListener('click', async()=>{
+      // Will trigger multiple downloads
+      const d = $('#adminDate').value;
+      const { data: orders } = await supabase.from('orders').select('*').eq('order_date', d);
+      const { data: items } = await supabase.from('order_items').select('*').in('order_id', (orders||[]).map(o=>o.id));
+      for(const c of clients){ await exportBL(c.id, d, items||[], products, clients); }
+    })
+    $('#btnGenInvoices').addEventListener('click', ()=> exportInvoices($('#invoiceMonth').value));
+
+    // ====================== SEED & WIPE ======================
+    $('#btnSeed').addEventListener('click', async()=>{
+      if(!supabase){ alert('Configure Supabase'); return; }
+      const demoClients = [
+        { name:'Hôtel du Centre', address:'12 Rue des Fleurs, 84000 Avignon', email:'achat@hotelcentre.fr', pin:'1234' },
+        { name:'Épicerie Fine Alba', address:'5 Rue des Remparts, 13200 Arles', email:'commande@alba.fr', pin:'2222' },
+        { name:'Restaurant La Forge', address:'8 Place du Marché, 84160 Lourmarin', email:'chef@laforge.fr', pin:'9999' }
+      ];
+      const demoProducts = [
+        { name:'Baguette tradition', unit:'pièce', price_ht:0.85, vat_rate:0.055 },
+        { name:'Pain de campagne 1kg', unit:'pièce', price_ht:2.80, vat_rate:0.055 },
+        { name:'Croissant pur beurre', unit:'pièce', price_ht:0.75, vat_rate:0.055 },
+        { name:'Pain au chocolat', unit:'pièce', price_ht:0.80, vat_rate:0.055 },
+        { name:'Fougasse olives', unit:'pièce', price_ht:2.20, vat_rate:0.055 }
+      ];
+      try{
+        await supabase.from('clients').insert(demoClients);
+        await supabase.from('products').insert(demoProducts);
+        alert('Exemples insérés ✅');
+        await bootstrap();
+      }catch(e){ alert('Erreur: '+e.message); }
+    })
+
+    $('#btnWipe').addEventListener('click', async()=>{
+      if(!supabase){ alert('Configure Supabase'); return; }
+      if(!confirm('Supprimer toutes les commandes ?')) return;
+      await supabase.from('order_items').delete().neq('id','00000000-0000-0000-0000-000000000000');
+      await supabase.from('orders').delete().neq('id','00000000-0000-0000-0000-000000000000');
+      alert('Commandes supprimées.');
+      loadAdmin();
+    })
+
+    // ====================== BOOTSTRAP ======================
+    async function bootstrap(){
+      if(!supabase){ return; }
+      try{
+        products = await loadProducts();
+        clients = await loadClients();
+        renderClientSelect();
+        renderProducts();
+        recalcTotals();
+      }catch(e){ console.warn(e); }
+    }
+
+    bootstrap();
+  </script>
+
+  <!-- Minimal service worker for PWA offline shell -->
+  <script>
+    if('serviceWorker' in navigator){
+      const sw = `self.addEventListener('install',e=>{e.waitUntil(caches.open('cmdpro-v1').then(c=>c.addAll(['./'])))});
+self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})`;
+      const blob = new Blob([sw], {type:'text/javascript'});
+      const url = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(url);
+    }
+  </script>
+</body>
+</html>
